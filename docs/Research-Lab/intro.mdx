@@ -1,0 +1,59 @@
+---
+sidebar_position: 1
+title: "Welcome to the Research Lab"
+description: "Deep technical breakdowns of landmark vulnerabilities, every one in the same fixed format, so you can compare root causes, spot patterns and learn how to detect and fix them."
+---
+
+import Admonition from '@theme/Admonition';
+
+# Vulnerability Research Lab
+
+`Research Lab` · `Introduction` · `Reading time: ~5 min`
+
+The Research Lab is where a CVE stops being a headline and becomes something you understand. Each article takes **one real vulnerability** and walks through the same questions, in the same order, so that after three or four articles you start to see the *patterns* underneath very different bugs.
+
+<Admonition type="info" title="What this is, and is not">
+
+These are **analyses of publicly disclosed vulnerabilities**, built from vendor advisories, the original researchers' write-ups and the patches themselves. They exist to teach root causes, detection and defence. They contain **no weaponised exploit code**, and every article ends with how to check and fix your own systems.
+
+</Admonition>
+
+## The fixed format
+
+Every article uses the same ten sections. Once you know the format you can jump straight to the part you need.
+
+| # | Section | The question it answers |
+|---|---------|-------------------------|
+| 1 | **TL;DR** | What broke, in three sentences? |
+| 2 | **Background** | What is this component and why does it matter? |
+| 3 | **Root cause** | What exact mistake in the code or design caused it? |
+| 4 | **Attack flow** | How does an attacker get from "nothing" to "impact"? |
+| 5 | **Conditions & exploitability** | What must be true for it to work? How hard is it really? |
+| 6 | **Real-world impact** | What happened once it was public? |
+| 7 | **Detection** | How would a defender notice it? |
+| 8 | **Fix & mitigation** | What is the permanent fix, and the stop-gap? |
+| 9 | **Lessons** | What should developers and testers take from it? |
+| 10 | **Verify it yourself** | How do I safely check my own estate? |
+
+Each article also opens with a **metadata card**: the CVE, affected versions, bug class, CVSS score, who reported it, the fixed version, and a reading level.
+
+## Reading levels
+
+- **Beginner** — no prior knowledge needed; concepts are explained as they appear.
+- **Intermediate** — assumes you know the basics of web or Linux security.
+- **Advanced** — assumes you can read C or follow a build system.
+
+## Articles
+
+| Article | Class | Level |
+|---------|-------|-------|
+| [Log4Shell — CVE-2021-44228](./02-log4shell-jndi-injection.mdx) | Injection through logging | Beginner |
+| [XZ Utils backdoor — CVE-2024-3094](./03-xz-utils-backdoor.mdx) | Supply chain compromise | Intermediate |
+| [regreSSHion — CVE-2024-6387](./04-regresshion-signal-handler-race.mdx) | Signal-handler race condition | Advanced |
+| [Next.js middleware bypass — CVE-2025-29927](./05-nextjs-middleware-bypass.mdx) | Authorization bypass | Beginner |
+
+Looking for a quick reference on many more CVEs? The [Hall of Exploits](/cve-radar?tool=hall) lists 50+ landmark vulnerabilities with links to the official records. The Research Lab goes deep on a few; the Hall goes wide.
+
+## Want to write one?
+
+Use the [article template](./01-article-template.mdx). Keeping to the format is the one hard rule: it is what makes the lab comparable and useful.
