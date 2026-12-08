@@ -67,11 +67,15 @@ export default function LearningPath() {
         <div className={styles.branch}>
           <span className={styles.branchLine} aria-hidden="true" />
           <Link to="/blog" className={styles.branchCard}>
-            <span className={styles.branchLabel}>Ongoing</span>
-            <span className={styles.stepTitle}>Blog &amp; Write-ups</span>
-            <span className={styles.stepBlurb}>
-              Not a step — read alongside everything above, updated as new work ships.
+            <span className={styles.branchIcon} aria-hidden="true">✍</span>
+            <span className={styles.branchText}>
+              <span className={styles.branchLabel}>Ongoing · alongside every module</span>
+              <span className={styles.branchTitle}>Blog &amp; Write-ups</span>
+              <span className={styles.branchBlurb}>
+                Not a step — read it alongside everything above. New write-ups land as work ships.
+              </span>
             </span>
+            <span className={styles.branchArrow} aria-hidden="true">→</span>
           </Link>
         </div>
       </div>
