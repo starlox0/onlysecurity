@@ -1,0 +1,435 @@
+// Attack Chain Library — real-world exploit chains and the bug-bounty
+// "pattern" chains hunters assemble from small bugs.
+//
+// HOW TO ADD A CHAIN: copy one object below, fill every field, keep `id`
+// unique. Order of `steps` is the order of the attack.
+//
+//   id        unique slug
+//   kind      'incident' (a documented real-world chain) | 'pattern' (a
+//             reusable chain shape seen in bug bounty / pentests)
+//   title     display name
+//   tagline   one line: what the chain achieves
+//   year      incident year (patterns omit it)
+//   category  one of CATEGORIES
+//   impact    one of IMPACTS (the final result)
+//   level     'Beginner' | 'Intermediate' | 'Advanced'  (to understand)
+//   cves      CVE ids involved (optional)
+//   steps     [{role, bug, title, detail, cve?}]
+//             role: 'entry' | 'pivot' | 'escalate' | 'impact'
+//   cut       index (0-based) of the link where a defender gets the most leverage
+//   cutWhy    why that link is the best one to break
+//   breaks    other controls that stop the chain
+//   takeaway  the one-line lesson
+//   refs      [{label, url}] primary sources
+
+export const CATEGORIES = [
+  {key: 'web', label: 'Web application'},
+  {key: 'edge', label: 'VPN / edge device'},
+  {key: 'enterprise', label: 'Enterprise / AD / Exchange'},
+  {key: 'cloud', label: 'Cloud'},
+  {key: 'identity', label: 'Identity / OAuth'},
+];
+
+export const IMPACTS = [
+  'Remote code execution',
+  'Account takeover',
+  'Data breach',
+  'Domain takeover',
+  'Cloud takeover',
+];
+
+export const ROLE_LABEL = {
+  entry: 'Entry',
+  pivot: 'Pivot',
+  escalate: 'Escalate',
+  impact: 'Impact',
+};
+
+export const CHAINS = [
+  // ───────────────────────── REAL-WORLD INCIDENTS ─────────────────────────
+  {
+    id: 'proxylogon',
+    kind: 'incident',
+    title: 'ProxyLogon',
+    tagline: 'From the internet to SYSTEM on an Exchange server, no password needed.',
+    year: 2021,
+    category: 'enterprise',
+    impact: 'Remote code execution',
+    level: 'Intermediate',
+    cves: ['CVE-2021-26855', 'CVE-2021-27065'],
+    steps: [
+      {role: 'entry', bug: 'SSRF', title: 'Reach internal Exchange services', detail: 'A server-side request forgery in the front-end let an unauthenticated visitor make Exchange send requests to its own internal back-end as a trusted caller.', cve: 'CVE-2021-26855'},
+      {role: 'pivot', bug: 'Auth confusion', title: 'Act as an authorised user', detail: 'Through that trusted internal path the attacker could impersonate an administrator-level identity and reach admin functions.'},
+      {role: 'escalate', bug: 'Arbitrary file write', title: 'Write a file to the web root', detail: 'A post-authentication file-write flaw let the attacker place a file at a path of their choice.', cve: 'CVE-2021-27065'},
+      {role: 'impact', bug: 'Web shell', title: 'Persistent code execution', detail: 'The written file was a web shell, giving remote command execution on the mail server.'},
+    ],
+    cut: 0,
+    cutWhy: 'The SSRF is the only link reachable by an anonymous internet user. Remove external access to it and the rest is unreachable.',
+    breaks: ['Patch Exchange promptly', 'Do not expose Exchange management and back-end paths to the internet', 'Monitor the web root for new script files'],
+    takeaway: 'Two moderate-looking bugs plus a trust assumption between internal components equal pre-auth RCE.',
+    refs: [
+      {label: 'NVD: CVE-2021-26855', url: 'https://nvd.nist.gov/vuln/detail/CVE-2021-26855'},
+      {label: 'NVD: CVE-2021-27065', url: 'https://nvd.nist.gov/vuln/detail/CVE-2021-27065'},
+    ],
+  },
+  {
+    id: 'proxyshell',
+    kind: 'incident',
+    title: 'ProxyShell',
+    tagline: 'Three Exchange bugs chained into unauthenticated RCE, found at Pwn2Own.',
+    year: 2021,
+    category: 'enterprise',
+    impact: 'Remote code execution',
+    level: 'Advanced',
+    cves: ['CVE-2021-34473', 'CVE-2021-34523', 'CVE-2021-31207'],
+    steps: [
+      {role: 'entry', bug: 'Path confusion', title: 'Bypass access control', detail: 'A URL-normalisation mistake in the Autodiscover handling let an unauthenticated request reach back-end URLs it should not.', cve: 'CVE-2021-34473'},
+      {role: 'pivot', bug: 'Privilege elevation', title: 'Reach the PowerShell back-end', detail: 'A header carrying an identity token let the attacker act as another user inside the Exchange PowerShell service.', cve: 'CVE-2021-34523'},
+      {role: 'escalate', bug: 'Arbitrary file write', title: 'Export a mailbox to a chosen path', detail: 'The mailbox-export feature could be abused to write attacker-controlled content to disk.', cve: 'CVE-2021-31207'},
+      {role: 'impact', bug: 'Web shell', title: 'Code execution as SYSTEM', detail: 'The written file executed as a web shell on the server.'},
+    ],
+    cut: 0,
+    cutWhy: 'The path-confusion bug is the unauthenticated door. Patching or blocking it makes the other two require valid credentials.',
+    breaks: ['Install the April/May 2021 Exchange updates', 'Restrict who can run mailbox exports', 'Alert on new files created by Exchange worker processes'],
+    takeaway: 'Individually the later bugs looked low risk; chained, they were critical. Never score a bug in isolation.',
+    refs: [
+      {label: 'Mandiant: PST, Want a Shell? ProxyShell', url: 'https://cloud.google.com/blog/topics/threat-intelligence/pst-want-shell-proxyshell-exploiting-microsoft-exchange-servers'},
+      {label: 'Rapid7: ProxyShell widespread exploitation', url: 'https://www.rapid7.com/blog/post/2021/08/12/proxyshell-more-widespread-exploitation-of-microsoft-exchange-servers/'},
+    ],
+  },
+  {
+    id: 'ivanti-ics',
+    kind: 'incident',
+    title: 'Ivanti Connect Secure',
+    tagline: 'An auth bypass opens the door to an admin-only command injection.',
+    year: 2024,
+    category: 'edge',
+    impact: 'Remote code execution',
+    level: 'Intermediate',
+    cves: ['CVE-2023-46805', 'CVE-2024-21887'],
+    steps: [
+      {role: 'entry', bug: 'Auth bypass', title: 'Skip the access check', detail: 'Access checks ran on an unnormalised request path, so a crafted path reached restricted endpoints without logging in.', cve: 'CVE-2023-46805'},
+      {role: 'escalate', bug: 'Command injection', title: 'Reach an admin-only feature', detail: 'Once restricted endpoints were reachable, a command-injection flaw normally limited to administrators became usable by anyone.', cve: 'CVE-2024-21887'},
+      {role: 'impact', bug: 'RCE on the appliance', title: 'Control the VPN gateway', detail: 'The attacker ran commands on the appliance that sits at the edge of the corporate network.'},
+    ],
+    cut: 0,
+    cutWhy: 'The auth bypass turns an admin-only bug into an anonymous one. Without it, the injection needs valid admin credentials.',
+    breaks: ['Apply the vendor mitigation and patches', 'Run the vendor integrity-checker tool', 'Restrict the management interface to trusted networks'],
+    takeaway: 'A bug that "needs admin" is only as safe as the auth in front of it.',
+    refs: [
+      {label: 'Rapid7 analysis of CVE-2023-46805', url: 'https://www.rapid7.com/blog/post/ra-cve-2023-46805-analysis/'},
+      {label: 'CISA alert', url: 'https://www.cisa.gov/news-events/alerts/2024/01/10/ivanti-releases-security-update-connect-secure-and-policy-secure-gateways'},
+    ],
+  },
+  {
+    id: 'panos-globalprotect',
+    kind: 'incident',
+    title: 'PAN-OS GlobalProtect',
+    tagline: 'A malformed session ID creates a file whose name later becomes a command.',
+    year: 2024,
+    category: 'edge',
+    impact: 'Remote code execution',
+    level: 'Advanced',
+    cves: ['CVE-2024-3400'],
+    steps: [
+      {role: 'entry', bug: 'Arbitrary file creation', title: 'Plant a payload in a filename', detail: 'The service did not validate the session ID before using it, so a crafted value created an empty file whose name carried the attacker\u2019s command.'},
+      {role: 'escalate', bug: 'Command injection', title: 'A scheduled job uses the filename', detail: 'A regular system job later used that filename as part of a command, running the attacker\u2019s text with elevated privileges.', cve: 'CVE-2024-3400'},
+      {role: 'impact', bug: 'Root on the firewall', title: 'Control the perimeter device', detail: 'Unauthenticated code execution on the firewall that protects the network.'},
+    ],
+    cut: 0,
+    cutWhy: 'Stopping the malformed value at the front door (patch or threat-prevention signature) prevents the poisoned filename ever existing.',
+    breaks: ['Apply the fixed PAN-OS release or hotfix', 'Enable the vendor threat-prevention signatures', 'Do not rely only on disabling telemetry; the vendor found other paths'],
+    takeaway: 'Two harmless-looking steps (create an empty file, run a job) become RCE when combined. Treat filenames as untrusted input.',
+    refs: [
+      {label: 'Palo Alto Networks: More on CVE-2024-3400', url: 'https://www.paloaltonetworks.com/blog/2024/04/more-on-the-pan-os-cve/'},
+      {label: 'Rapid7 analysis', url: 'https://www.rapid7.com/blog/post/ra-cve-2024-3400-analysis/'},
+    ],
+  },
+  {
+    id: 'moveit',
+    kind: 'incident',
+    title: 'MOVEit Transfer',
+    tagline: 'SQL injection to a hidden web shell to mass data theft.',
+    year: 2023,
+    category: 'web',
+    impact: 'Data breach',
+    level: 'Intermediate',
+    cves: ['CVE-2023-34362'],
+    steps: [
+      {role: 'entry', bug: 'SQL injection', title: 'Inject through the web front-end', detail: 'Unauthenticated requests to the web application reached a SQL injection flaw in the database layer.', cve: 'CVE-2023-34362'},
+      {role: 'pivot', bug: 'Session and database abuse', title: 'Gain administrative access', detail: 'The injection was used to read and alter data that let the attacker obtain an administrator context.'},
+      {role: 'escalate', bug: 'Web shell', title: 'Drop a disguised backdoor', detail: 'A file named to resemble a legitimate page (human2.aspx) was placed in the web root to give repeatable access.'},
+      {role: 'impact', bug: 'Mass exfiltration', title: 'Steal stored files at scale', detail: 'Files held by the platform were downloaded from many organisations in one campaign.'},
+    ],
+    cut: 0,
+    cutWhy: 'Parameterised queries and patching close the injection that everything else depends on.',
+    breaks: ['Patch immediately and review for the known web shell filename', 'Limit internet exposure of file-transfer servers', 'Monitor for new .aspx files in the web folder', 'Encrypt and expire stored data so theft yields less'],
+    takeaway: 'The data store, not the server, was the prize. Minimise what an application server can reach and keep.',
+    refs: [
+      {label: 'Rapid7 analysis of CVE-2023-34362', url: 'https://www.rapid7.com/blog/post/ra-cve-2023-34362-analysis/'},
+      {label: 'Huntress rapid response', url: 'https://www.huntress.com/blog/moveit-transfer-critical-vulnerability-rapid-response'},
+    ],
+  },
+  {
+    id: 'capital-one',
+    kind: 'incident',
+    title: 'Capital One (2019)',
+    tagline: 'A misconfigured web-facing server was talked into handing over cloud credentials.',
+    year: 2019,
+    category: 'cloud',
+    impact: 'Data breach',
+    level: 'Beginner',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'Misconfiguration / SSRF-style request abuse', title: 'Make the server request internal URLs', detail: 'A misconfigured web-facing component could be induced to send requests on the attacker\u2019s behalf, including to the cloud metadata address.'},
+      {role: 'pivot', bug: 'Metadata service', title: 'Read temporary credentials', detail: 'The instance metadata service returned the temporary credentials of the role attached to the server.'},
+      {role: 'escalate', bug: 'Over-permissive IAM role', title: 'Use the role against storage', detail: 'The role had far wider access than a web-facing component needed, including many storage buckets.'},
+      {role: 'impact', bug: 'Data exfiltration', title: 'Copy customer data out', detail: 'Large amounts of data were listed and copied from cloud storage.'},
+    ],
+    cut: 2,
+    cutWhy: 'Least-privilege on the role would have turned stolen credentials into nearly worthless ones. Metadata hardening is the second best cut.',
+    breaks: ['Use IMDSv2 and restrict metadata access', 'Scope roles to the minimum required buckets', 'Alert when a role touches an unusual number of resources', 'Block egress to the metadata address from application code paths'],
+    takeaway: 'The first bug opened a door, but over-broad permissions decided how much was behind it.',
+    refs: [
+      {label: 'KrebsOnSecurity: What we can learn from the Capital One hack', url: 'https://krebsonsecurity.com/2019/08/what-we-can-learn-from-the-capital-one-hack/'},
+      {label: 'AWS: configuring the instance metadata service', url: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html'},
+    ],
+  },
+  {
+    id: 'equifax-struts',
+    kind: 'incident',
+    title: 'Equifax (2017)',
+    tagline: 'An unpatched web framework became a months-long intrusion.',
+    year: 2017,
+    category: 'web',
+    impact: 'Data breach',
+    level: 'Beginner',
+    cves: ['CVE-2017-5638'],
+    steps: [
+      {role: 'entry', bug: 'Remote code execution', title: 'Exploit the web framework', detail: 'A flaw in Apache Struts allowed commands to run via a crafted request on an internet-facing application.', cve: 'CVE-2017-5638'},
+      {role: 'pivot', bug: 'Weak internal segmentation', title: 'Move through the network', detail: 'From the first server the intruders reached other systems, helped by credentials and data stores that were not well isolated.'},
+      {role: 'escalate', bug: 'Credential exposure', title: 'Reach sensitive databases', detail: 'Access to data stores holding personal information was obtained.'},
+      {role: 'impact', bug: 'Long-running exfiltration', title: 'Data leaves the network unnoticed', detail: 'Information on roughly 147 million people was taken before the activity was noticed.'},
+    ],
+    cut: 0,
+    cutWhy: 'A patch had been available. Patching the framework would have removed the entry point entirely.',
+    breaks: ['A reliable asset inventory and patch SLA', 'Network segmentation between web tier and data tier', 'Inspect encrypted outbound traffic for large transfers'],
+    takeaway: 'Not every breach needs a zero-day. Known, patchable bugs on exposed systems are still the most common entry.',
+    refs: [
+      {label: 'GAO-18-559 report on the Equifax breach', url: 'https://www.gao.gov/products/gao-18-559'},
+      {label: 'NVD: CVE-2017-5638', url: 'https://nvd.nist.gov/vuln/detail/CVE-2017-5638'},
+    ],
+  },
+  {
+    id: 'zerologon-ad',
+    kind: 'incident',
+    title: 'Zerologon to Domain Admin',
+    tagline: 'A cryptographic flaw in Netlogon lets any host on the network become the domain controller.',
+    year: 2020,
+    category: 'enterprise',
+    impact: 'Domain takeover',
+    level: 'Advanced',
+    cves: ['CVE-2020-1472'],
+    steps: [
+      {role: 'entry', bug: 'Foothold on the internal network', title: 'Get any network position', detail: 'Zerologon requires network access to a domain controller, which an attacker typically gets from a phished workstation or a compromised edge device.'},
+      {role: 'pivot', bug: 'Cryptographic flaw (Netlogon)', title: 'Authenticate as the domain controller', detail: 'A weakness in the secure-channel authentication let the attacker log on as a domain controller\u2019s machine account without knowing its secret.', cve: 'CVE-2020-1472'},
+      {role: 'escalate', bug: 'Directory replication abuse', title: 'Pull account secrets', detail: 'Acting with a domain controller\u2019s authority, the attacker could request credential material for domain accounts.'},
+      {role: 'impact', bug: 'Domain admin', title: 'Own the whole domain', detail: 'With administrator credentials the attacker controls every domain-joined machine.'},
+    ],
+    cut: 1,
+    cutWhy: 'Applying the Netlogon patch and enforcing secure-channel mode removes the flaw that makes the rest possible.',
+    breaks: ['Install the August 2020 updates and enforce Netlogon secure channel', 'Segment domain controllers from user networks', 'Alert on unusual machine-account password changes'],
+    takeaway: 'Internal flaws still matter: one foothold plus one protocol bug can end the whole network.',
+    refs: [
+      {label: 'Secura Zerologon white paper', url: 'https://www.secura.com/uploads/whitepapers/Zerologon.pdf'},
+      {label: 'NVD: CVE-2020-1472', url: 'https://nvd.nist.gov/vuln/detail/CVE-2020-1472'},
+    ],
+  },
+
+  // ───────────────────────── BUG BOUNTY / PENTEST PATTERNS ─────────────────────────
+  {
+    id: 'open-redirect-oauth',
+    kind: 'pattern',
+    title: 'Open Redirect to OAuth Token Theft',
+    tagline: 'A "low" redirect bug becomes full account takeover through the login flow.',
+    category: 'identity',
+    impact: 'Account takeover',
+    level: 'Intermediate',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'Open redirect', title: 'Find a redirect you control', detail: 'An endpoint on the trusted domain forwards the browser to any URL passed in a parameter.'},
+      {role: 'pivot', bug: 'Loose redirect_uri validation', title: 'Make OAuth accept it', detail: 'The authorisation server accepts the trusted domain as a valid redirect target, so the open redirect inside it is also accepted.'},
+      {role: 'escalate', bug: 'Token or code leakage', title: 'Receive the code or token', detail: 'The authorisation code or token travels to the attacker-controlled destination after the redirect.'},
+      {role: 'impact', bug: 'Account takeover', title: 'Log in as the victim', detail: 'The stolen code or token is exchanged for a session as the victim.'},
+    ],
+    cut: 1,
+    cutWhy: 'Exact-match allow-listing of redirect_uri means the open redirect can never be used as a destination.',
+    breaks: ['Exact string match on registered redirect URIs', 'Fix or remove open redirects', 'Use PKCE and short-lived, single-use codes'],
+    takeaway: 'Report the redirect, but prove the chain: the impact is what turns a "low" into a "critical".',
+    refs: [
+      {label: 'PortSwigger Academy: OAuth', url: 'https://portswigger.net/web-security/oauth'},
+    ],
+  },
+  {
+    id: 'ssrf-cloud-metadata',
+    kind: 'pattern',
+    title: 'SSRF to Cloud Takeover',
+    tagline: 'Make the server fetch its own cloud credentials.',
+    category: 'cloud',
+    impact: 'Cloud takeover',
+    level: 'Intermediate',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'SSRF', title: 'Find a feature that fetches URLs', detail: 'Webhooks, image importers, PDF generators and link previews all request URLs on behalf of the user.'},
+      {role: 'pivot', bug: 'Filter bypass', title: 'Reach the internal address', detail: 'Naive deny-lists are bypassed with alternate IP encodings, redirects, or DNS tricks until the metadata address responds.'},
+      {role: 'escalate', bug: 'Credential exposure', title: 'Read the role credentials', detail: 'The metadata service returns temporary credentials for the instance role.'},
+      {role: 'impact', bug: 'Cloud API access', title: 'Use the credentials from outside', detail: 'Whatever the role is allowed to do in the cloud account, the attacker can now do.'},
+    ],
+    cut: 2,
+    cutWhy: 'Requiring a session token for metadata (IMDSv2) defeats the common simple-GET SSRF, and least-privilege roles limit what leaks.',
+    breaks: ['Enforce IMDSv2', 'Allow-list outbound destinations instead of deny-listing', 'Resolve DNS once and pin the address', 'Minimise role permissions'],
+    takeaway: 'SSRF severity depends on what the server can reach. Always check the cloud context.',
+    refs: [
+      {label: 'PortSwigger Academy: SSRF', url: 'https://portswigger.net/web-security/ssrf'},
+      {label: 'AWS: instance metadata service', url: 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html'},
+    ],
+  },
+  {
+    id: 'xss-admin-takeover',
+    kind: 'pattern',
+    title: 'Stored XSS to Admin Takeover',
+    tagline: 'Script that runs in an admin\u2019s browser can do anything the admin can.',
+    category: 'web',
+    impact: 'Account takeover',
+    level: 'Beginner',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'Stored XSS', title: 'Plant script in content staff will view', detail: 'A support ticket, profile field or comment stores unescaped input that an administrator later opens.'},
+      {role: 'pivot', bug: 'Privileged context', title: 'Script runs as the admin', detail: 'The browser executes the stored script with the administrator\u2019s session on the admin origin.'},
+      {role: 'escalate', bug: 'Missing CSRF protection or readable tokens', title: 'Perform privileged actions', detail: 'The script calls admin endpoints directly, for example creating a new administrator or changing an email address.'},
+      {role: 'impact', bug: 'Account takeover', title: 'Persistent admin access', detail: 'A new admin account or a changed recovery email gives lasting control.'},
+    ],
+    cut: 0,
+    cutWhy: 'Output encoding at the sink stops script from ever running. A strict Content-Security-Policy is a strong second layer.',
+    breaks: ['Contextual output encoding', 'Strict CSP', 'HttpOnly, SameSite cookies', 'Re-authentication for sensitive admin actions'],
+    takeaway: 'Where the XSS fires matters more than the XSS itself. Blind XSS in staff tools is often the highest-impact kind.',
+    refs: [
+      {label: 'PortSwigger Academy: Cross-site scripting', url: 'https://portswigger.net/web-security/cross-site-scripting'},
+    ],
+  },
+  {
+    id: 'subdomain-takeover-cookie',
+    kind: 'pattern',
+    title: 'Subdomain Takeover to Session Theft',
+    tagline: 'An abandoned DNS record gives an attacker a trusted subdomain.',
+    category: 'web',
+    impact: 'Account takeover',
+    level: 'Intermediate',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'Dangling DNS record', title: 'Find a CNAME to a deleted service', detail: 'A subdomain still points at a third-party service (hosting, storage, a SaaS) that the company no longer uses.'},
+      {role: 'pivot', bug: 'Resource claim', title: 'Claim the abandoned resource', detail: 'The attacker registers the same resource name at the provider and now serves content on the company\u2019s subdomain.'},
+      {role: 'escalate', bug: 'Cookie scope and trust', title: 'Reach parent-domain cookies', detail: 'Cookies scoped to the parent domain are sent to the subdomain, and the origin is trusted by CORS or OAuth settings.'},
+      {role: 'impact', bug: 'Session theft', title: 'Hijack logged-in users', detail: 'Session cookies or tokens of visitors are captured, or a convincing login page is hosted on the real domain.'},
+    ],
+    cut: 0,
+    cutWhy: 'Removing dangling DNS records, ideally automatically when a service is retired, eliminates the entry point.',
+    breaks: ['Delete DNS records when decommissioning', 'Scope cookies to the exact host', 'Avoid wildcard trust of subdomains in CORS and OAuth'],
+    takeaway: 'Recon finds the bug, but cookie scope decides the impact. Check both before writing the report.',
+    refs: [
+      {label: 'MDN: Subdomain takeovers', url: 'https://developer.mozilla.org/en-US/docs/Web/Security/Subdomain_takeovers'},
+    ],
+  },
+  {
+    id: 'idor-info-leak-ato',
+    kind: 'pattern',
+    title: 'IDOR + Info Leak to Account Takeover',
+    tagline: 'Two access-control bugs combine into taking over any account.',
+    category: 'web',
+    impact: 'Account takeover',
+    level: 'Beginner',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'IDOR', title: 'Read another user\u2019s record', detail: 'An API returns a record for any ID the caller supplies without checking ownership.'},
+      {role: 'pivot', bug: 'Excessive data exposure', title: 'Spot a sensitive field', detail: 'The response includes more than the page shows, such as an email address, a password-reset token or a recovery identifier.'},
+      {role: 'escalate', bug: 'Weak reset flow', title: 'Use it to reset the account', detail: 'The leaked value is accepted by the password-reset or email-change flow.'},
+      {role: 'impact', bug: 'Account takeover', title: 'Take over any user', detail: 'Because IDs are guessable, the attack scales to every account.'},
+    ],
+    cut: 0,
+    cutWhy: 'An ownership check on every object access fixes the IDOR and makes the leaked data unreachable.',
+    breaks: ['Server-side authorisation per object', 'Return only the fields the client needs', 'Never return reset tokens in API responses', 'Use unguessable identifiers as defence in depth'],
+    takeaway: 'Look at what the response contains, not just what the UI displays. That is where the second bug hides.',
+    refs: [
+      {label: 'PortSwigger Academy: IDOR', url: 'https://portswigger.net/web-security/access-control/idor'},
+    ],
+  },
+  {
+    id: 'upload-traversal-rce',
+    kind: 'pattern',
+    title: 'File Upload + Path Traversal to RCE',
+    tagline: 'Control where a file lands and what it is called.',
+    category: 'web',
+    impact: 'Remote code execution',
+    level: 'Intermediate',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'Weak upload validation', title: 'Upload a file the filter should reject', detail: 'Checks on extension, content type or magic bytes are incomplete or inconsistent between layers.'},
+      {role: 'pivot', bug: 'Path traversal in filename', title: 'Choose the storage location', detail: 'The supplied filename is used in the storage path without normalisation, so the file can land outside the intended folder.'},
+      {role: 'escalate', bug: 'Executable location', title: 'Place it where the server runs code', detail: 'The file lands in a directory the web server treats as executable or loads automatically.'},
+      {role: 'impact', bug: 'RCE', title: 'Request the file to run it', detail: 'Visiting the uploaded file executes attacker-controlled code on the server.'},
+    ],
+    cut: 1,
+    cutWhy: 'Generating the stored filename server-side removes the attacker\u2019s control over the path entirely.',
+    breaks: ['Generate random server-side filenames', 'Store uploads outside the web root or on separate storage', 'Disable script execution in upload directories', 'Allow-list file types and re-encode images'],
+    takeaway: 'A validation bug alone is usually low impact. Controlling the destination is what makes it critical.',
+    refs: [
+      {label: 'PortSwigger Academy: File upload vulnerabilities', url: 'https://portswigger.net/web-security/file-upload'},
+    ],
+  },
+  {
+    id: 'mass-assignment-admin',
+    kind: 'pattern',
+    title: 'Mass Assignment to Privilege Escalation',
+    tagline: 'Add one extra field to a normal request and become an admin.',
+    category: 'web',
+    impact: 'Account takeover',
+    level: 'Beginner',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'Recon of the object model', title: 'Learn the hidden field names', detail: 'API responses, documentation or JavaScript reveal fields such as role, isAdmin or accountType.'},
+      {role: 'pivot', bug: 'Mass assignment', title: 'Send the extra field', detail: 'A profile-update or signup request binds every supplied field to the user object without an allow-list.'},
+      {role: 'escalate', bug: 'Privilege change', title: 'Server accepts the new role', detail: 'The account is now stored with elevated privileges.'},
+      {role: 'impact', bug: 'Admin functionality', title: 'Use admin features', detail: 'The attacker reaches admin panels and bulk data, sometimes across tenants.'},
+    ],
+    cut: 1,
+    cutWhy: 'An explicit allow-list of bindable fields makes privileged properties impossible to set from user input.',
+    breaks: ['Use DTOs or allow-lists, never bind raw request bodies', 'Separate admin endpoints with their own authorisation', 'Log and alert on role changes'],
+    takeaway: 'Test registration and profile endpoints with extra properties. It takes one request.',
+    refs: [
+      {label: 'OWASP Mass Assignment Cheat Sheet', url: 'https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html'},
+    ],
+  },
+  {
+    id: 'cache-poison-xss',
+    kind: 'pattern',
+    title: 'Cache Poisoning to Mass XSS',
+    tagline: 'One poisoned response is served to every visitor.',
+    category: 'web',
+    impact: 'Account takeover',
+    level: 'Advanced',
+    cves: [],
+    steps: [
+      {role: 'entry', bug: 'Unkeyed input', title: 'Find a header the cache ignores', detail: 'A request header or parameter changes the response but is not part of the cache key.'},
+      {role: 'pivot', bug: 'Reflection', title: 'See it reflected in the response', detail: 'The unkeyed value is reflected into the page, for example in a script URL or a meta tag.'},
+      {role: 'escalate', bug: 'Cache poisoning', title: 'Get the bad response cached', detail: 'The poisoned response is stored and served to other users who request the same URL.'},
+      {role: 'impact', bug: 'XSS at scale', title: 'Script runs for every visitor', detail: 'Everyone loading the page executes the attacker\u2019s script, enabling session theft or account actions.'},
+    ],
+    cut: 2,
+    cutWhy: 'Making every input that affects the response part of the cache key, or not caching dynamic pages, stops the poisoned copy being shared.',
+    breaks: ['Include all response-affecting inputs in the cache key', 'Do not cache responses that depend on unkeyed headers', 'Encode reflected values'],
+    takeaway: 'A reflected value that is only exploitable on your own request becomes critical once a cache shares it.',
+    refs: [
+      {label: 'PortSwigger Academy: Web cache poisoning', url: 'https://portswigger.net/web-security/web-cache-poisoning'},
+    ],
+  },
+];
