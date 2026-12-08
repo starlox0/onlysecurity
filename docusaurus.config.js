@@ -5,7 +5,7 @@ import { themes as prismThemes } from "prism-react-renderer";
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: "OnlySecurity",
-  tagline: "An open-source hub for learning security and sharing knowledge.",
+  tagline: "Learn offensive security. Track live threats. Practice for real.",
   favicon: "img/favicon.ico",
 
   future: {
