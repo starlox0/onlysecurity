@@ -4,7 +4,8 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 import {useEffect, useState} from 'react';
-import LearningPath from '@site/src/components/HomepageFeatures';
+import LearningPath, {steps as learningSteps} from '@site/src/components/HomepageFeatures';
+import {EXPLOITS} from '@site/src/components/ExploitHall/data';
 import mediumPosts from '@site/src/components/MediumPosts/posts';
 import styles from './index.module.css';
 import CursorGlow from '@site/src/components/CursorGlow';
@@ -124,7 +125,7 @@ function HomepageHeader() {
       <div className="container">
         <div className={styles.heroGrid}>
           <div className={styles.heroCopy}>
-            <span className={styles.eyebrow}>Open source · Free forever</span>
+            <span className={styles.eyebrow}>Learn · Track · Practice — open source</span>
             <Heading as="h1" className={styles.heroTitle}>
               {siteConfig.title}
             </Heading>
@@ -133,9 +134,10 @@ function HomepageHeader() {
               {siteConfig.tagline}
             </p>
             <p className={styles.heroBody}>
-              Real vulnerabilities, real write-ups, real methodology — not a
-              paraphrased course. Start at the fundamentals or jump straight
-              to the write-ups; either way, nothing here is paywalled.
+              A free security lab in three parts: structured paths from
+              fundamentals to bug bounty, live vulnerability intelligence from
+              NVD and CISA, and hands-on practice. Start at the beginning or
+              jump to what you need — nothing is paywalled.
             </p>
 
             <div className={styles.buttons}>
@@ -149,13 +151,13 @@ function HomepageHeader() {
 
             <dl className={styles.trustBar}>
               <div className={styles.trustItem}>
-                <dt>6</dt>
+                <dt>{learningSteps.length}</dt>
                 <dd>learning modules</dd>
               </div>
               <div className={styles.trustDivider} />
               <div className={styles.trustItem}>
-                <dt>10+</dt>
-                <dd>real-world write-ups</dd>
+                <dt>{EXPLOITS.length}</dt>
+                <dd>landmark CVEs explained</dd>
               </div>
               <div className={styles.trustDivider} />
               <div className={styles.trustItem}>
@@ -164,8 +166,8 @@ function HomepageHeader() {
               </div>
               <div className={styles.trustDivider} />
               <div className={styles.trustItem}>
-                <dt>3</dt>
-                <dd>live intel feeds</dd>
+                <dt>{LIVE_TOOLS.length}</dt>
+                <dd>intel tools</dd>
               </div>
             </dl>
           </div>
@@ -216,6 +218,15 @@ const LIVE_TOOLS = [
     href: '/news',
     cta: 'Open Threat Wire',
   },
+  {
+    icon: '💥',
+    path: '~/curated/hall-of-exploits',
+    title: 'Hall of Exploits',
+    body: 'From EternalBlue to 2026: the landmark exploitable CVEs, each with what broke, why it mattered and links to the NVD record.',
+    href: '/cve-radar?tool=hall',
+    cta: 'Open Hall of Exploits',
+    curated: true,
+  },
 ];
 
 function LiveIntel() {
@@ -224,12 +235,12 @@ function LiveIntel() {
       <div className="container">
         <div className={styles.sectionHead}>
           <Heading as="h2" className={styles.sectionTitle}>
-            Live security intelligence, not static pages
+            Security intelligence, not static pages
           </Heading>
           <p className={styles.liveIntelSubtitle}>
-            Three tools pulling directly from primary sources — NVD, CISA, and The Hacker
-            News — updated automatically, no login required. Turn on the 🔔 in the navbar
-            to get notified the moment new incidents land.
+            Live feeds from primary sources — NVD, CISA and The Hacker News — plus a
+            curated history of the exploits that shaped the field. No login required.
+            Turn on the 🔔 in the navbar to get notified the moment new incidents land.
           </p>
         </div>
         <div className={styles.liveGrid}>
@@ -242,7 +253,7 @@ function LiveIntel() {
                 <span className={styles.liveCardPath}>{tool.path}</span>
                 <span className={styles.liveIndicator}>
                   <span className={styles.liveDot} aria-hidden="true" />
-                  live
+                  {tool.curated ? 'curated' : 'live'}
                 </span>
               </div>
               <div className={styles.liveCardBody}>
@@ -266,7 +277,7 @@ function BlogPreview() {
       <div className="container">
         <div className={styles.sectionHead}>
           <Heading as="h2" className={styles.sectionTitle}>
-            Written from real engagements, not textbooks
+            Write-ups from the field
           </Heading>
         </div>
         <div className={styles.blogGrid}>
@@ -336,7 +347,7 @@ export default function Home() {
   return (
     <Layout
       title={siteConfig.title}
-      description="An open-source hub for learning security — and sharing what you know.">
+      description="Free security learning paths, live CVE and KEV intelligence, and a curated history of landmark exploits.">
       <CursorGlow />
       <div className={styles.pageContent}>
         <HomepageHeader />
