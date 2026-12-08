@@ -1,0 +1,118 @@
+---
+sidebar_position: 4
+title: "XZ Utils Backdoor — CVE-2024-3094"
+description: "A maintainer-level supply chain compromise hid a backdoor in the xz compression library, aimed at subverting SSH logins. How it was built, hidden and found."
+---
+
+import Admonition from '@theme/Admonition';
+import ResearchMeta from '@site/src/components/ResearchMeta';
+
+# XZ Utils Backdoor — CVE-2024-3094
+
+<ResearchMeta
+  severity="CRITICAL"
+  cve="CVE-2024-3094"
+  product="xz / liblzma 5.6.0 and 5.6.1"
+  vulnClass="Supply chain compromise (malicious code in release tarballs)"
+  cvss="10.0"
+  discovered="Andres Freund, a Microsoft engineer and PostgreSQL developer"
+  fixed="Downgrade to 5.4.x or use patched distro packages"
+  difficulty="Intermediate"
+  status="Caught before wide release"
+/>
+
+## 1. TL;DR
+
+Someone who had spent about two years earning trust as a co-maintainer of the **xz** compression project slipped an **obfuscated backdoor** into release tarballs for versions 5.6.0 and 5.6.1. On certain Linux systems the backdoor could change how the SSH server authenticates. It was caught by accident, before the affected versions reached most stable distributions.
+
+## 2. Background
+
+`xz` and its library `liblzma` are everywhere: they compress packages, kernels and archives. OpenSSH's `sshd` does not use liblzma directly, but on some distributions `sshd` is **patched to integrate with systemd**, and `libsystemd` links against liblzma. That indirect path put malicious code **inside the SSH daemon's process**.
+
+## 3. Root cause
+
+This is not a coding bug in the usual sense. The root cause is **a failure of trust and provenance**:
+
+- A new contributor gained maintainer rights over a long period, in a project with a single overworked maintainer.
+- The malicious build logic was **not visible in the git repository**. It was added to the **release tarballs**, which many distributions build from.
+- Test "binary" files in the repo carried hidden payload data. A modified build script extracted and applied it only during certain build conditions.
+
+So the code reviewers looked at and the code that shipped were **not the same thing**.
+
+## 4. Attack flow
+
+````text
+Long-term social engineering: gain maintainer trust
+              |
+              v
+Hidden payload is stored inside binary test files
+              |
+              v
+Modified build script (only in release tarball) extracts it
+and injects code into liblzma during the build
+              |
+              v
+Distro builds sshd with systemd support -> loads liblzma
+              |
+              v
+At runtime the injected code hooks into the process
+and can alter the SSH authentication path
+              |
+              v
+Holder of a specific secret key gets remote access
+````
+
+<Admonition type="info" title="Targeted by design">
+
+Analyses of the backdoor found it was keyed so that **only the attacker holding the matching private key** could use it. That is the sign of a patient, well-resourced operation rather than opportunistic malware.
+
+</Admonition>
+
+## 5. Conditions and exploitability
+
+- The affected versions were **5.6.0 and 5.6.1** only.
+- The injection depended on **how the package was built**, so it mainly hit certain distributions that build from the tarball and ship `sshd` linked through libsystemd (testing and rolling releases, such as Debian testing/unstable and Fedora rawhide/40 beta at the time).
+- Most stable enterprise releases had **not yet** shipped the affected version.
+
+## 6. Real-world impact
+
+No confirmed mass exploitation was reported, which is the reason the story is treated as a near miss. Distributions rolled back to 5.4.x, and CISA issued an alert recommending the same. The wider impact was reputational and structural: it exposed how much critical infrastructure depends on **small, under-resourced open-source projects**.
+
+## 7. Detection
+
+It was found because of a performance anomaly. Freund noticed **SSH logins using more CPU and taking noticeably longer than expected**, and memory-checker errors, then traced it to liblzma.
+
+Defenders can learn from that:
+
+- **Baseline** normal behaviour of critical daemons (login latency, CPU), and alert on drift.
+- Compare the **release tarball against the git tag** for important dependencies; differences deserve an explanation.
+- Check your installed `xz --version` and your distro's security advisory.
+
+## 8. Fix and mitigation
+
+1. Identify any system running xz or liblzma **5.6.0 or 5.6.1** and move to a known-good version or your distribution's fixed package.
+2. Prefer packages from your distribution's patched repositories.
+3. For long term resilience, see the lessons below.
+
+## 9. Lessons
+
+- **Provenance matters as much as code.** Where the artifact came from can be the vulnerability.
+- **Reproducible builds** make it far harder for tarball-only changes to hide.
+- **Maintainer burnout is a security risk.** Pressure on solo maintainers created the opening.
+- **Unusual performance is a signal.** A few hundred milliseconds led to the discovery.
+- **Review the build system**, not only the source. `configure` scripts and build macros are code.
+
+## 10. Verify it yourself
+
+- Run `xz --version` on your servers and CI images.
+- Check your distribution's advisory for CVE-2024-3094.
+- For your own critical dependencies, diff the release tarball against the repository tag.
+- Pin dependencies and verify checksums and signatures in your build pipeline.
+
+## References
+
+- NVD record: https://nvd.nist.gov/vuln/detail/CVE-2024-3094
+- Original public report by Andres Freund on the oss-security mailing list, 29 March 2024
+- CISA alert on the xz utils supply chain compromise (search "CISA CVE-2024-3094 alert")
+
+*Changelog: first published in the Research Lab. Corrections welcome via a pull request.*
