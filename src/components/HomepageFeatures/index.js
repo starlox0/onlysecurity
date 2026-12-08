@@ -2,7 +2,7 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import styles from './styles.module.css';
 
-const steps = [
+export const steps = [
   {
     n: '01',
     title: 'Fundamentals',
@@ -35,13 +35,16 @@ const steps = [
   },
 ];
 
+const NUMBER_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+
 export default function LearningPath() {
+  const count = NUMBER_WORDS[steps.length] ?? steps.length;
   return (
     <section className={styles.path}>
       <div className="container">
         <div className={styles.sectionHead}>
           <span className={styles.eyebrow}>The path</span>
-          <h2 className={styles.sectionTitle}>Six modules. One clear order.</h2>
+          <h2 className={styles.sectionTitle}>{count} modules. One clear order.</h2>
           <p className={styles.sectionSubtitle}>
             Follow it top to bottom if you're new. Already know the basics?
             Skip straight to what you need.
