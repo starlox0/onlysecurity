@@ -1,0 +1,104 @@
+---
+sidebar_position: 6
+title: "Next.js Middleware Bypass — CVE-2025-29927"
+description: "A single internal request header let attackers skip Next.js middleware entirely, defeating authentication checks that lived there. Root cause, impact and the right place to enforce auth."
+---
+
+import ResearchMeta from '@site/src/components/ResearchMeta';
+
+# Next.js Middleware Bypass — CVE-2025-29927
+
+<ResearchMeta
+  severity="CRITICAL"
+  cve="CVE-2025-29927"
+  product="Next.js, self-hosted apps across several release lines before the March 2025 patches"
+  vulnClass="Authorization bypass via trusted internal header"
+  cvss="9.1"
+  discovered="Rachid Allam and Yasser Allam"
+  fixed="12.3.5, 13.5.9, 14.2.25 and 15.2.3 (per the vendor advisory)"
+  difficulty="Beginner"
+  status="Patched"
+/>
+
+## 1. TL;DR
+
+Next.js middleware is code that runs before a request reaches a page, and many teams put **login checks** in it. Next.js used an **internal request header** to stop middleware from calling itself in an endless loop. In affected versions, **a client could send that header itself**, and the framework would believe the request had already passed through middleware and skip it. Any protection that existed *only* in middleware vanished.
+
+## 2. Background
+
+Middleware in Next.js runs ahead of routing. Typical jobs: redirect unauthenticated users to a login page, check roles, set headers, rewrite URLs. It is convenient, which is exactly why authorisation logic often ended up there and nowhere else.
+
+Middleware can trigger subrequests. To avoid infinite recursion, the framework tracks which middleware has already run for a request, using an internal header.
+
+## 3. Root cause
+
+The framework **trusted a header that the client could also set**. This is a recurring design mistake:
+
+> Internal control data travelled in the same channel as untrusted user input, with no check that it came from inside.
+
+When the header's value indicated that the middleware had already been run (or exceeded the recursion limit), the framework skipped running it at all. There was no separate verification that the header was produced by the server.
+
+## 4. Attack flow
+
+````text
+Visitor requests a protected route, e.g. /admin
+              |
+     normally -> middleware checks session -> redirect to /login
+              |
+Attacker adds the internal "already ran" header to the request
+              |
+              v
+Framework sees the header, assumes middleware already executed
+              |
+              v
+Middleware is skipped -> request reaches the protected page
+````
+
+No credentials, no special tooling, a single header.
+
+## 5. Conditions and exploitability
+
+- **Affected:** applications running a vulnerable Next.js version that relied on **middleware as their only line of defence**.
+- **Self-hosted** deployments using the standard `next start` or standalone output were in scope.
+- Per the vendor's advisory, applications hosted on **Vercel and Netlify** were not affected, and apps that did not use middleware were not affected.
+- Difficulty: **trivial** for exposed, affected apps. Public proof-of-concept details appeared within days.
+
+Impact varied. If middleware only added a cosmetic redirect, little was lost. If it was the **only** auth gate, the entire protected area was open.
+
+## 6. Real-world impact
+
+The flaw was disclosed in March 2025, and mass scanning followed. It became a popular example of **why authorisation must not depend on a single layer**. Many reviewed codebases found the pattern "middleware checks login, pages assume the user is logged in".
+
+## 7. Detection
+
+- At your reverse proxy or WAF, **log or alert on requests carrying the internal middleware header** from the internet. Legitimate external clients never send it.
+- Review access logs for hits on protected routes **without** a corresponding authenticated session.
+- Audit your code: list every protected route and note whether it re-checks authorisation on the server.
+
+## 8. Fix and mitigation
+
+1. **Upgrade** to a patched release for your version line (see the metadata card, and confirm against the official advisory).
+2. If you cannot upgrade, **strip the internal header at the edge**: configure your proxy or load balancer to remove it from incoming external requests.
+3. **Enforce authorisation again where the data is accessed**: in route handlers, server actions and data-access functions, not just in middleware.
+
+## 9. Lessons
+
+- **Never trust a header just because it looks internal.** If clients can send it, it is user input.
+- **Defence in depth for authorisation.** Middleware is a convenient gate, not the only gate.
+- **Check at the resource.** The code that reads or changes data should verify permission itself.
+- **Strip internal headers at the boundary** between the internet and your application.
+- **Hosted does not mean safe everywhere.** Behaviour depended on how the app was deployed.
+
+## 10. Verify it yourself
+
+- Check your `next` version in `package.json` and the lockfile against the advisory's fixed versions.
+- Confirm your proxy removes internal framework headers from external traffic.
+- For each protected route, ask: "if middleware did nothing, would this still be safe?" If not, add a server-side check.
+- Only test applications you own or are authorised to test.
+
+## References
+
+- NVD record: https://nvd.nist.gov/vuln/detail/CVE-2025-29927
+- Next.js security advisory GHSA-f82v-jwr5-mffw: https://github.com/vercel/next.js/security/advisories/GHSA-f82v-jwr5-mffw
+
+*Changelog: first published in the Research Lab. Corrections welcome via a pull request.*
