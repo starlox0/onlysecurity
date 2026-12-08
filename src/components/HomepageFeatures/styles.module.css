@@ -119,7 +119,7 @@
 .branch {
   display: flex;
   align-items: stretch;
-  max-width: 420px;
+  max-width: 560px;
   margin: 0 auto;
 }
 
@@ -147,19 +147,23 @@
 
 .branchCard {
   flex: 1;
-  padding: 1.1rem 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
   border: 1px dashed var(--os-border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--os-surface);
   text-decoration: none;
   color: var(--os-text);
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
 }
 
 .branchCard:hover,
 .branchCard:focus-visible {
   border-color: var(--os-accent-amber);
   background: var(--os-surface-2);
+  transform: translateY(-2px);
   text-decoration: none;
   color: var(--os-text);
 }
@@ -169,14 +173,60 @@
   outline-offset: 2px;
 }
 
-.branchLabel {
-  display: inline-block;
-  font-family: var(--ifm-font-family-monospace);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+.branchIcon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(210, 153, 34, 0.35);
+  background: rgba(210, 153, 34, 0.1);
   color: var(--os-accent-amber);
-  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+}
+
+.branchText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.branchLabel {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--os-accent-amber);
+}
+
+.branchTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--os-text);
+}
+
+.branchBlurb {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--os-text-muted);
+}
+
+.branchArrow {
+  flex: 0 0 auto;
+  font-size: 1.25rem;
+  color: var(--os-text-muted);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.branchCard:hover .branchArrow,
+.branchCard:focus-visible .branchArrow {
+  color: var(--os-accent-amber);
+  transform: translateX(4px);
 }
 
 @media (prefers-reduced-motion: reduce) {
