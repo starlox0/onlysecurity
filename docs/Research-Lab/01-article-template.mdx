@@ -1,0 +1,74 @@
+---
+sidebar_position: 2
+title: "Article Template (for contributors)"
+description: "The fixed format every Research Lab article follows. Copy it, fill every section, and keep the metadata card complete."
+---
+
+import Admonition from '@theme/Admonition';
+
+# Article Template
+
+`Research Lab` · `Contributors` · `Reading time: ~4 min`
+
+Copy the block below into a new file in `docs/Research-Lab/`, name it `NN-short-name.mdx`, and fill in every section. If a section genuinely does not apply, say so in one line rather than deleting it. The format is what keeps the lab consistent.
+
+<Admonition type="warning" title="Ground rules">
+
+1. **Public vulnerabilities only.** The fix must already be released and the CVE or advisory public.
+2. **No weaponised exploit code.** Explain the mechanism; do not ship a working exploit for a live target.
+3. **Cite your sources.** Every claim about versions, dates or impact must trace to an advisory, patch or primary write-up.
+4. **Write it in your own words.** Summarise and link; do not copy other people's articles.
+
+</Admonition>
+
+## The template
+
+````mdx
+---
+sidebar_position: 6
+title: "Name — CVE-YYYY-NNNNN"
+description: "One sentence: what broke and why it matters."
+---
+
+import ResearchMeta from '@site/src/components/ResearchMeta';
+
+# Name — CVE-YYYY-NNNNN
+
+<ResearchMeta
+  severity="CRITICAL"
+  cve="CVE-YYYY-NNNNN"
+  product="Vendor Product, versions A to B"
+  vulnClass="e.g. Race condition / Injection / Auth bypass"
+  cvss="9.8"
+  discovered="Researcher or team"
+  fixed="Version X.Y.Z"
+  difficulty="Beginner"
+  status="Patched"
+/>
+
+## 1. TL;DR
+## 2. Background
+## 3. Root cause
+## 4. Attack flow
+## 5. Conditions and exploitability
+## 6. Real-world impact
+## 7. Detection
+## 8. Fix and mitigation
+## 9. Lessons
+## 10. Verify it yourself
+## References
+````
+
+## Metadata card fields
+
+| Prop | Meaning |
+|------|---------|
+| `severity` | `CRITICAL`, `HIGH` or `MEDIUM` (the CVSS band) |
+| `cve` | The CVE ID |
+| `product` | Vendor, product and the affected version range |
+| `vulnClass` | The bug class in plain words |
+| `cvss` | Base score from the NVD or vendor |
+| `discovered` | Who reported it |
+| `fixed` | First fixed version |
+| `difficulty` | `Beginner`, `Intermediate` or `Advanced` |
+| `status` | Usually `Patched` |
