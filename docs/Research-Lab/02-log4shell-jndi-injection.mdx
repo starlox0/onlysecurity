@@ -1,0 +1,130 @@
+---
+sidebar_position: 3
+title: "Log4Shell — CVE-2021-44228"
+description: "How logging a single attacker-controlled string made Log4j fetch and run remote code. Root cause, attack flow, detection and the full chain of follow-up fixes."
+---
+
+import Admonition from '@theme/Admonition';
+import ResearchMeta from '@site/src/components/ResearchMeta';
+
+# Log4Shell — CVE-2021-44228
+
+<ResearchMeta
+  severity="CRITICAL"
+  cve="CVE-2021-44228"
+  product="Apache Log4j 2, 2.0-beta9 to 2.14.1"
+  vulnClass="Injection via JNDI lookup in log messages"
+  cvss="10.0"
+  discovered="Chen Zhaojun, Alibaba Cloud Security Team"
+  fixed="2.15.0 (hardened in 2.16.0 and later)"
+  difficulty="Beginner"
+  status="Patched"
+/>
+
+## 1. TL;DR
+
+Log4j 2 would **interpret special expressions inside the text it was asked to log**. One of those expressions could make it contact an attacker-chosen server through JNDI and load a result from it. Because applications routinely log user-controlled strings (headers, usernames, search terms), an attacker could often trigger the flaw with a single request and no login.
+
+## 2. Background
+
+Log4j 2 is the most widely used logging library in the Java ecosystem. It is pulled in directly by applications and, far more often, **indirectly by hundreds of other libraries and products**, which is why nobody could answer the question "are we using it?" quickly.
+
+Two Log4j features matter here:
+
+- **Message lookups.** Log4j can substitute values into a message at log time using a `${prefix:name}` syntax, for example environment variables or system properties.
+- **JNDI.** The Java Naming and Directory Interface lets Java code look up named resources, including over network protocols such as LDAP and RMI.
+
+On their own, both are reasonable. The problem was combining them on untrusted data.
+
+## 3. Root cause
+
+Lookup substitution was applied to the **message text**, not just to the logging configuration. That means data the application did not write, such as an HTTP header, was treated as a template. A `jndi` lookup was among the supported prefixes, so a crafted string could instruct Log4j to perform a JNDI lookup against a remote host.
+
+The deeper design error is a classic one: **mixing code-like instructions with untrusted data in a single channel**. It is the same family as SQL injection and template injection.
+
+<Admonition type="tip" title="Why it was so easy to trigger">
+
+Logging is the most "boring" code path in an application, so developers rarely treat it as an attack surface. Anything that reaches a log line, even a failed-login username or a 404 URL, could carry the payload.
+
+</Admonition>
+
+## 4. Attack flow
+
+````text
+1. Attacker sends a request containing a lookup expression
+   (in a header, a form field, a username, a URL ...)
+              |
+              v
+2. The application logs that value with Log4j 2
+              |
+              v
+3. Log4j substitutes the expression and performs a JNDI lookup
+   against a server the attacker controls
+              |
+              v
+4. The attacker's server returns a reference
+              |
+              v
+5. Depending on the Java version and classes available,
+   the application loads or runs attacker-influenced code
+````
+
+Step 5 is where conditions matter, covered next.
+
+## 5. Conditions and exploitability
+
+- **Version:** Log4j 2 in the affected range with message lookups enabled (the default before 2.15.0).
+- **Reachability:** attacker-controlled text must reach a Log4j log call.
+- **Outbound access:** the vulnerable host usually needs to reach the attacker's server. Strict egress filtering blocks many attempts.
+- **Java version:** newer Java 8 and later updates restrict loading remote classes by default. That reduced the simplest path but did **not** remove the bug, because attackers adapted using classes already on the application's classpath.
+
+Practical difficulty was **very low**, which is exactly why mass exploitation began within hours of disclosure.
+
+## 6. Real-world impact
+
+Public disclosure came in December 2021 and was followed almost immediately by mass scanning and exploitation: cryptominers, botnets and, later, ransomware affiliates and state-linked groups. Vendors across every industry published advisories for products that embedded Log4j. Many organisations spent weeks simply **inventorying** where the library lived.
+
+The fix was also not one patch. It was a short chain:
+
+| Version | What changed |
+|---------|--------------|
+| 2.15.0 | Initial fix for CVE-2021-44228, later found incomplete in some non-default configurations (CVE-2021-45046) |
+| 2.16.0 | JNDI disabled by default; message lookups removed |
+| 2.17.0 | Fixed a denial-of-service via recursive lookups (CVE-2021-45105) |
+| 2.17.1 | Fixed a further issue reachable only with a privileged-writer configuration (CVE-2021-44832) |
+
+## 7. Detection
+
+**Search your logs and WAF telemetry** for lookup-style expressions in request data. Look for the literal characters `${` followed by `jndi` (including common obfuscations that split the word using nested lookups). Also look for **unexpected outbound LDAP, LDAPS or RMI connections** from application servers, since a successful trigger must call out.
+
+**Find where the library lives.** Scan for `log4j-core` JARs, including those **shaded inside other JARs**. A software bill of materials (SBOM) and dependency scanners make this a query instead of a hunt.
+
+## 8. Fix and mitigation
+
+1. **Upgrade** to the latest Log4j 2 release that matches your Java baseline. This is the real fix.
+2. If you cannot upgrade immediately, vendor guidance at the time included removing the `JndiLookup` class from the JAR. Treat this as a stop-gap only.
+3. **Restrict egress** from application servers so a lookup cannot reach arbitrary hosts.
+4. Do not rely on a single flag or WAF rule; obfuscation made pattern blocking unreliable.
+
+## 9. Lessons
+
+- **Treat logging as an attack surface.** Log data is untrusted input.
+- **Inventory beats speed.** You cannot patch what you cannot find. Keep a current SBOM.
+- **Defence in depth works.** Egress filtering and newer Java defaults turned some "critical" exposures into non-events.
+- **Features that evaluate data are dangerous by default.** Prefer explicit, opt-in expression evaluation.
+- **Fix chains are normal.** The first patch is not always the last; track follow-up advisories.
+
+## 10. Verify it yourself
+
+- Run a dependency scan (your build tool's dependency tree, or an SCA scanner) and list every `log4j-core` version.
+- Confirm none is below the patched release for your Java line.
+- Check that application servers cannot make arbitrary outbound LDAP or RMI connections.
+- Only test systems **you own or are authorised to test**.
+
+## References
+
+- Apache Logging Services security page: https://logging.apache.org/log4j/2.x/security.html
+- NVD record: https://nvd.nist.gov/vuln/detail/CVE-2021-44228
+- CISA Log4j guidance and resources (search "CISA Apache Log4j vulnerability guidance")
+
+*Changelog: first published in the Research Lab. Corrections welcome via a pull request.*
