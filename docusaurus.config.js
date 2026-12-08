@@ -130,6 +130,10 @@ const config = {
           to: "/practice",
           label: "Practice",
         },
+       {
+          to: "/attack-chains",
+          label: "Attack Chains",
+        },
         {
           to: "/bounty-vault",
           label: "Bounty Vault",
