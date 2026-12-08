@@ -1,0 +1,119 @@
+---
+sidebar_position: 5
+title: "regreSSHion — CVE-2024-6387"
+description: "A race condition in the OpenSSH server's signal handler, reintroduced after being fixed in 2006. Why signal handlers are dangerous and what the real risk was."
+---
+
+import Admonition from '@theme/Admonition';
+import ResearchMeta from '@site/src/components/ResearchMeta';
+
+# regreSSHion — CVE-2024-6387
+
+<ResearchMeta
+  severity="HIGH"
+  cve="CVE-2024-6387"
+  product="OpenSSH server (sshd), 8.5p1 to 9.7p1 (plus very old versions before 4.4p1)"
+  vulnClass="Race condition in a signal handler (async-signal-unsafe code)"
+  cvss="8.1"
+  discovered="Qualys Threat Research Unit"
+  fixed="OpenSSH 9.8p1"
+  difficulty="Advanced"
+  status="Patched"
+/>
+
+## 1. TL;DR
+
+When a client connects to `sshd` but does not finish logging in within the **login grace time**, the server's timer fires a signal handler. In affected versions, that handler called functions that are **not safe to call from a signal handler**. If the timing lines up just wrong, memory can be corrupted, which in the right conditions could lead to **unauthenticated remote code execution as root**. The bug was a **regression**: it had been fixed in 2006, then accidentally reintroduced in 2020.
+
+## 2. Background
+
+`sshd` waits a limited time (`LoginGraceTime`, 120 seconds by default) for a client to authenticate. When the time runs out, a `SIGALRM` signal fires and the handler cleans up and drops the connection.
+
+**Signal handlers run asynchronously.** They can interrupt the main program at nearly any instruction. POSIX therefore only allows a small set of **async-signal-safe** functions inside them. Functions such as `malloc()`, `free()` and logging calls that use them are **not** on that list, because the interrupted code may be halfway through changing the very data structures those functions use.
+
+## 3. Root cause
+
+In the vulnerable range, the `SIGALRM` handler eventually called into logging code (`syslog`-style functions) that uses the heap allocator. If the signal arrives **while the main code is already inside `malloc` or `free`**, the allocator's internal state is inconsistent when the handler touches it again. That can corrupt heap metadata.
+
+The history makes it instructive:
+
+1. A very similar flaw, CVE-2006-5051, was fixed years earlier.
+2. A later code change in OpenSSH 8.5p1 **removed the protection by mistake**, bringing the bug back.
+3. It sat in releases for several years before being noticed.
+
+A bug fixed once and then reintroduced is called a **regression**, hence the nickname.
+
+## 4. Attack flow
+
+````text
+Attacker opens many connections and deliberately does not log in
+              |
+              v
+LoginGraceTime expires -> SIGALRM handler runs
+              |
+              v
+Handler calls async-signal-unsafe code (heap / logging)
+              |
+              v
+If it interrupts the main flow inside the allocator
+at exactly the wrong moment, heap state is corrupted
+              |
+              v
+With enough precise attempts, corruption can be steered
+toward code execution in the privileged sshd process
+````
+
+## 5. Conditions and exploitability
+
+This is where the headline needs context.
+
+- It is a **race**, so success is probabilistic. The researchers reported needing on the order of **thousands of attempts**, and working exploitation was demonstrated in a **lab on 32-bit glibc-based Linux**, taking hours on average.
+- The authors considered 64-bit systems likely exploitable too, with more effort, but this had not been shown at disclosure.
+- It is **less likely to work** on systems with modern mitigations such as address space layout randomisation, though that only raises cost.
+- Noisy: thousands of failed connections are easy to see.
+
+So the honest risk rating is **serious but not instantly wormable**. Patch it, but it was not a repeat of the "everything is on fire in an hour" bugs.
+
+<Admonition type="tip" title="Why it matters for learners">
+
+This is a textbook example of a **non-deterministic, memory-safety bug**. Studying it teaches why defenders care about exploit *reliability* when judging real risk.
+
+</Admonition>
+
+## 6. Real-world impact
+
+Because `sshd` is internet-facing on a huge number of servers and runs with high privilege, the disclosure triggered urgent patching and widespread scanning to measure exposure. Public reporting around disclosure suggested **millions** of reachable OpenSSH servers in the affected range, though that counts versions, not confirmed exploitable systems.
+
+## 7. Detection
+
+- **Many connections that never authenticate**, especially repeating from the same source and ending by timeout.
+- Log lines about connection timeouts and `sshd` child processes repeatedly crashing or restarting.
+- Rate and connection-count alerts at the edge firewall.
+
+## 8. Fix and mitigation
+
+1. **Upgrade to OpenSSH 9.8p1 or your distribution's backported fix.** Distributions often patch without changing the version number, so check the vendor advisory, not just `ssh -V`.
+2. If you cannot patch immediately, the vendor-documented stop-gap was setting `LoginGraceTime` to `0`. That removes the timed handler but means unauthenticated connections are not timed out, which can let an attacker exhaust connection slots. It trades a memory bug for a denial-of-service risk.
+3. Limit exposure: restrict SSH to a VPN or allow-listed addresses, and rate-limit connection attempts.
+
+## 9. Lessons
+
+- **Signal handlers are a minefield.** Do the least possible inside them, and only async-signal-safe calls.
+- **Regressions need regression tests.** A fix should ship with a test that fails if it is ever undone.
+- **Judge risk by exploitability, not only by CVSS.** A high-impact bug with hard exploitation is not the same as a trivial one.
+- **Memory-safe languages remove this whole class** of bug for new code.
+
+## 10. Verify it yourself
+
+- Check your distribution's security tracker for CVE-2024-6387 rather than relying on the version string alone.
+- Confirm SSH is not exposed to the entire internet unless needed.
+- Make sure fail2ban-style rate limiting or firewall rules are in place.
+- Only test servers you own or are authorised to test.
+
+## References
+
+- NVD record: https://nvd.nist.gov/vuln/detail/CVE-2024-6387
+- Qualys Threat Research Unit advisory for CVE-2024-6387 (search "Qualys regreSSHion")
+- OpenSSH release notes: https://www.openssh.com/releasenotes.html
+
+*Changelog: first published in the Research Lab. Corrections welcome via a pull request.*
