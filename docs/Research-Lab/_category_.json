@@ -1,0 +1,10 @@
+{
+  "label": "Research Lab",
+  "position": 5,
+  "link": {
+    "type": "generated-index",
+    "slug": "/category/research-lab",
+    "title": "Vulnerability Research Lab",
+    "description": "Deep technical breakdowns of landmark vulnerabilities, all in one fixed format: root cause, attack flow, detection, fix and lessons. Written for learning and defence."
+  }
+}
