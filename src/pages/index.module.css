@@ -1,5 +1,7 @@
 /* ---------- Hero ---------- */
 .heroBanner {
+  position: relative;
+  overflow: hidden;
   padding: 5.5rem 0 4.5rem;
   background:
     radial-gradient(circle at 12% 15%, rgba(63, 185, 80, 0.09), transparent 45%),
@@ -570,4 +572,51 @@
 .pageContent {
   position: relative;
   z-index: 1;
+}
+
+/* ---------- Motion ---------- */
+.heroInner { position: relative; z-index: 1; }
+
+.heroCopy > * {
+  animation: os-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.heroCopy > *:nth-child(1) { animation-delay: 0.05s; }
+.heroCopy > *:nth-child(2) { animation-delay: 0.15s; }
+.heroCopy > *:nth-child(3) { animation-delay: 0.25s; }
+.heroCopy > *:nth-child(4) { animation-delay: 0.35s; }
+.heroCopy > *:nth-child(5) { animation-delay: 0.45s; }
+.heroCopy > *:nth-child(6) { animation-delay: 0.55s; }
+.heroCopy > *:nth-child(7) { animation-delay: 0.65s; }
+.heroDemo { animation: os-rise 0.9s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+.demoWindow { animation: os-float 7s ease-in-out 1.2s infinite; }
+
+.primaryButton { transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease; }
+.primaryButton:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -8px rgba(63, 185, 80, 0.55); }
+.secondaryButton { transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
+.secondaryButton:hover { transform: translateY(-2px); }
+
+.eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--os-accent-green);
+  animation: os-live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes os-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes os-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroCopy > *, .heroDemo, .demoWindow, .eyebrow::before { animation: none; }
+  .primaryButton, .secondaryButton { transition: none; }
 }
