@@ -9,6 +9,12 @@ import {EXPLOITS} from '@site/src/components/ExploitHall/data';
 import mediumPosts from '@site/src/components/MediumPosts/posts';
 import styles from './index.module.css';
 import CursorGlow from '@site/src/components/CursorGlow';
+import {Reveal, CountUp, NetworkBackdrop, Ticker} from '@site/src/components/Motion';
+import Community, {useRepoData, ContributorStack} from '@site/src/components/Community';
+
+const TOPICS = ['SQL injection', 'XSS', 'SSRF', 'IDOR', 'JWT attacks', 'OAuth flaws', 'request smuggling',
+  'race conditions', 'GraphQL abuse', 'XXE', 'deserialization', 'cache poisoning', 'subdomain takeover',
+  'CVE-2021-44228', 'EternalBlue', 'attack chains', 'bug bounty recon', 'CISA KEV'];
 
 // The terminal "narrates" a single real bypass end to end: a command gets
 // typed, the system answers, a one-line comment explains why, then the
@@ -118,11 +124,12 @@ function TerminalDemo() {
   );
 }
 
-function HomepageHeader() {
+function HomepageHeader({people}) {
   const {siteConfig} = useDocusaurusContext();
   return (
     <header className={styles.heroBanner}>
-      <div className="container">
+      <NetworkBackdrop />
+      <div className={clsx('container', styles.heroInner)}>
         <div className={styles.heroGrid}>
           <div className={styles.heroCopy}>
             <span className={styles.eyebrow}>Learn · Track · Practice — open source</span>
@@ -149,14 +156,16 @@ function HomepageHeader() {
               </Link>
             </div>
 
+            <ContributorStack people={people} />
+
             <dl className={styles.trustBar}>
               <div className={styles.trustItem}>
-                <dt>{learningSteps.length}</dt>
+                <dt><CountUp value={learningSteps.length} /></dt>
                 <dd>learning modules</dd>
               </div>
               <div className={styles.trustDivider} />
               <div className={styles.trustItem}>
-                <dt>{EXPLOITS.length}</dt>
+                <dt><CountUp value={EXPLOITS.length} /></dt>
                 <dd>landmark CVEs explained</dd>
               </div>
               <div className={styles.trustDivider} />
@@ -166,7 +175,7 @@ function HomepageHeader() {
               </div>
               <div className={styles.trustDivider} />
               <div className={styles.trustItem}>
-                <dt>{LIVE_TOOLS.length}</dt>
+                <dt><CountUp value={LIVE_TOOLS.length} /></dt>
                 <dd>intel tools</dd>
               </div>
             </dl>
@@ -244,25 +253,27 @@ function LiveIntel() {
           </p>
         </div>
         <div className={styles.liveGrid}>
-          {LIVE_TOOLS.map((tool) => (
-            <Link key={tool.href} to={tool.href} className={styles.liveCard}>
-              <div className={styles.liveCardBar}>
-                <span className={styles.dot} data-color="red" />
-                <span className={styles.dot} data-color="amber" />
-                <span className={styles.dot} data-color="green" />
-                <span className={styles.liveCardPath}>{tool.path}</span>
-                <span className={styles.liveIndicator}>
-                  <span className={styles.liveDot} aria-hidden="true" />
-                  {tool.curated ? 'curated' : 'live'}
-                </span>
-              </div>
-              <div className={styles.liveCardBody}>
-                <span className={styles.liveCardIcon} aria-hidden="true">{tool.icon}</span>
-                <h3 className={styles.liveCardTitle}>{tool.title}</h3>
-                <p className={styles.liveCardText}>{tool.body}</p>
-                <span className={styles.liveCardLink}>{tool.cta} →</span>
-              </div>
-            </Link>
+          {LIVE_TOOLS.map((tool, i) => (
+            <Reveal key={tool.href} delay={i * 90}>
+              <Link to={tool.href} className={styles.liveCard}>
+                <div className={styles.liveCardBar}>
+                  <span className={styles.dot} data-color="red" />
+                  <span className={styles.dot} data-color="amber" />
+                  <span className={styles.dot} data-color="green" />
+                  <span className={styles.liveCardPath}>{tool.path}</span>
+                  <span className={styles.liveIndicator}>
+                    <span className={styles.liveDot} aria-hidden="true" />
+                    {tool.curated ? 'curated' : 'live'}
+                  </span>
+                </div>
+                <div className={styles.liveCardBody}>
+                  <span className={styles.liveCardIcon} aria-hidden="true">{tool.icon}</span>
+                  <h3 className={styles.liveCardTitle}>{tool.title}</h3>
+                  <p className={styles.liveCardText}>{tool.body}</p>
+                  <span className={styles.liveCardLink}>{tool.cta} →</span>
+                </div>
+              </Link>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -281,22 +292,23 @@ function BlogPreview() {
           </Heading>
         </div>
         <div className={styles.blogGrid}>
-          {posts.map((post) => (
-            <a
-              key={post.url}
-              href={post.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.blogCard}>
-              <div className={styles.blogImageWrap}>
-                <img src={post.image} alt="" loading="lazy" className={styles.blogImage} />
-              </div>
-              <div className={styles.blogCardBody}>
-                <h3 className={styles.blogCardTitle}>{post.title}</h3>
-                <p className={styles.blogCardExcerpt}>{post.excerpt}</p>
-                <span className={styles.blogCardLink}>Read on Medium →</span>
-              </div>
-            </a>
+          {posts.map((post, i) => (
+            <Reveal key={post.url} delay={i * 90}>
+              <a
+                href={post.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.blogCard}>
+                <div className={styles.blogImageWrap}>
+                  <img src={post.image} alt="" loading="lazy" className={styles.blogImage} />
+                </div>
+                <div className={styles.blogCardBody}>
+                  <h3 className={styles.blogCardTitle}>{post.title}</h3>
+                  <p className={styles.blogCardExcerpt}>{post.excerpt}</p>
+                  <span className={styles.blogCardLink}>Read on Medium →</span>
+                </div>
+              </a>
+            </Reveal>
           ))}
         </div>
         <div className={styles.blogPreviewFooter}>
@@ -316,7 +328,7 @@ function CommunityBand() {
         <div className={styles.communityInner}>
           <div>
             <Heading as="h2" className={styles.communityTitle}>
-              Built in the open, on purpose
+              Your turn to add to it
             </Heading>
             <p className={styles.communityBody}>
               Every doc, every write-up, every line of this site is a public
@@ -344,17 +356,20 @@ function CommunityBand() {
 
 export default function Home() {
   const {siteConfig} = useDocusaurusContext();
+  const repoData = useRepoData();
   return (
     <Layout
       title={siteConfig.title}
-      description="Free security learning paths, live CVE and KEV intelligence, and a curated history of landmark exploits.">
+      description="A free, community-built security lab: learning paths, live CVE and KEV intelligence, a CTF and a curated history of landmark exploits.">
       <CursorGlow />
       <div className={styles.pageContent}>
-        <HomepageHeader />
+        <HomepageHeader people={repoData.people} />
+        <Ticker items={TOPICS} />
         <main>
-          <LearningPath />
+          <Reveal><LearningPath /></Reveal>
           <LiveIntel />
           <BlogPreview />
+          <Community data={repoData} />
           <CommunityBand />
         </main>
       </div>
