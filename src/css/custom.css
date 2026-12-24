@@ -623,3 +623,63 @@ main article > header p {
     transition: none;
   }
 }
+/* ---------- Animated navbar dropdowns ---------- */
+.navbar .dropdown > .navbar__link::after {
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.navbar .dropdown:hover > .navbar__link::after,
+.navbar .dropdown--show > .navbar__link::after {
+  transform: rotate(180deg);
+}
+
+.navbar .dropdown__menu {
+  transform-origin: top left;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px) scale(0.96);
+  transition:
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+    visibility 0s linear 0.28s;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.5);
+}
+.navbar .dropdown:hover > .dropdown__menu,
+.navbar .dropdown--show > .dropdown__menu {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+/* Items slide in one after another each time the menu opens. */
+.navbar .dropdown:hover > .dropdown__menu > li,
+.navbar .dropdown--show > .dropdown__menu > li {
+  animation: os-dd-item 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.navbar .dropdown__menu > li:nth-child(1) { animation-delay: 0.03s; }
+.navbar .dropdown__menu > li:nth-child(2) { animation-delay: 0.07s; }
+.navbar .dropdown__menu > li:nth-child(3) { animation-delay: 0.11s; }
+.navbar .dropdown__menu > li:nth-child(4) { animation-delay: 0.15s; }
+.navbar .dropdown__menu > li:nth-child(5) { animation-delay: 0.19s; }
+.navbar .dropdown__menu > li:nth-child(6) { animation-delay: 0.23s; }
+.navbar .dropdown__menu > li:nth-child(n + 7) { animation-delay: 0.27s; }
+
+@keyframes os-dd-item {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.navbar .dropdown__link {
+  transition: background-color 0.18s ease, padding-left 0.18s ease, color 0.18s ease;
+}
+.navbar .dropdown__link:hover {
+  padding-left: calc(var(--ifm-menu-link-padding-horizontal, 0.75rem) + 6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar .dropdown__menu,
+  .navbar .dropdown > .navbar__link::after,
+  .navbar .dropdown__link { transition: none; }
+  .navbar .dropdown:hover > .dropdown__menu > li,
+  .navbar .dropdown--show > .dropdown__menu > li { animation: none; }
+}
