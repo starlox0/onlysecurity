@@ -1,0 +1,12 @@
+.hidden{opacity:0;transform:translateY(22px)}
+.in{opacity:1;transform:none;transition:opacity .65s ease,transform .65s cubic-bezier(.2,.7,.2,1)}
+.backdrop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55;
+  -webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent);mask-image:linear-gradient(to bottom,#000 55%,transparent)}
+.ticker{overflow:hidden;border-bottom:1px solid var(--os-border);background:var(--os-surface);padding:.6rem 0;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.tickerTrack{display:flex;width:max-content;animation:os-ticker 55s linear infinite}
+.ticker:hover .tickerTrack{animation-play-state:paused}
+.tickerItem{font-family:var(--ifm-font-family-monospace);font-size:.78rem;color:var(--os-text-muted);padding:0 1.4rem;white-space:nowrap}
+.tickerItem::before{content:'#';color:var(--os-accent-green);margin-right:.25rem}
+@keyframes os-ticker{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.tickerTrack{animation:none}.in{transition:none}}
